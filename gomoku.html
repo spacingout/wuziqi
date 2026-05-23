@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>五子棋</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap');
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  :root {
+    --bg: #F0F4F8;
+    --surface: #FFFFFF;
+    --primary: #0891B2;
+    --primary-hover: #0E7490;
+    --danger: #DC2626;
+    --danger-hover: #B91C1C;
+    --text: #164E63;
+    --text-muted: #5E7D8C;
+    --border: #CBD5E1;
+    --wood: #D4A76A;
+    --wood-dark: #B8860B;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.1), 0 2px 4px rgba(0,0,0,0.06);
+    --shadow-lg: 0 10px 30px rgba(0,0,0,0.12), 0 4px 8px rgba(0,0,0,0.06);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --radius-full: 999px;
+  }
+
+  html {
+    font-size: 16px;
+  }
+
+  body {
+    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .game-container {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    padding: 24px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    max-width: 680px;
+    width: 100%;
+  }
+
+  .game-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: 0.04em;
+  }
+
+  /* Status indicator */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 20px;
+    background: #F8FAFC;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--text);
+    transition: all 0.3s ease;
+    min-width: 160px;
+    justify-content: center;
+  }
+
+  .status-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    transition: background 0.3s ease;
+  }
+  .status-dot.black { background: #1a1a2e; }
+  .status-dot.white { background: #ffffff; border: 2px solid #cbd5e1; }
+  .status-dot.win-black { background: #1a1a2e; box-shadow: 0 0 8px rgba(0,0,0,0.4); }
+  .status-dot.win-white { background: #ffffff; border: 2px solid #F59E0B; box-shadow: 0 0 8px rgba(245,158,11,0.5); }
+
+  .status-text {
+    transition: color 0.3s ease;
+  }
+  .status-text.win {
+    color: #D97706;
+    font-weight: 700;
+  }
+  .status-text.draw {
+    color: #6B7280;
+    font-weight: 700;
+  }
+
+  /* Board wrapper */
+  .board-wrapper {
+    position: relative;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+
+  canvas#board {
+    display: block;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-md);
+    max-width: 100%;
+    height: auto;
+    touch-action: manipulation;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 22px;
+    border: none;
+    border-radius: var(--radius-full);
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    outline: none;
+  }
+
+  .btn:focus-visible {
+    box-shadow: 0 0 0 3px rgba(8,145,178,0.4);
+  }
+
+  .btn-primary {
+    background: var(--primary);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--primary-hover);
+  }
+
+  .btn-secondary {
+    background: #F1F5F9;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: #E2E8F0;
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* SVG icon inside buttons */
+  .btn svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  /* Responsive */
+  @media (max-width: 480px) {
+    .game-container {
+      padding: 16px 10px 14px;
+      gap: 12px;
+      border-radius: var(--radius-sm);
+    }
+    .game-title {
+      font-size: 1.4rem;
+    }
+    .status-bar {
+      font-size: 0.9rem;
+      padding: 6px 16px;
+    }
+    .btn {
+      padding: 9px 18px;
+      font-size: 0.875rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="game-container">
+  <h1 class="game-title">五子棋</h1>
+
+  <div class="status-bar" id="statusBar">
+    <span class="status-dot black" id="statusDot"></span>
+    <span class="status-text" id="statusText">黑棋走棋</span>
+  </div>
+
+  <div class="board-wrapper">
+    <canvas id="board"></canvas>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-secondary" id="undoBtn" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="1 4 1 10 7 10"/>
+        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+      </svg>
+      悔棋
+    </button>
+    <button class="btn btn-primary" id="restartBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="23 4 23 10 17 10"/>
+        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+      </svg>
+      重新开始
+    </button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ─── Constants ───────────────────────────────────────────────
+  const BOARD_SIZE = 15;
+  const DIRECTIONS = [
+    [0, 1],   // horizontal →
+    [1, 0],   // vertical   ↓
+    [1, 1],   // diagonal   ↘
+    [1, -1],  // diagonal   ↙
+  ];
+
+  // Traditional Gomoku star points (天元 + 四角星位)
+  const STAR_POINTS = [
+    [3, 3], [3, 7], [3, 11],
+    [7, 3], [7, 7], [7, 11],
+    [11, 3], [11, 7], [11, 11],
+  ];
+
+  // ─── DOM references ──────────────────────────────────────────
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const statusBar = document.getElementById('statusBar');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const undoBtn = document.getElementById('undoBtn');
+  const restartBtn = document.getElementById('restartBtn');
+
+  // ─── Sizing state ────────────────────────────────────────────
+  let cellSize, padding, boardPixelSize, canvasSize;
+  let pieceRadius, starRadius, lineWidth;
+  let woodGrainLines = []; // pre-computed wood grain pattern
+
+  function computeSizes() {
+    // Determine available space
+    const vw = window.innerWidth;
+    const containerMaxWidth = Math.min(vw - 32, 600);
+    // cellSize * 16 = canvasSize (board has 15 lines → 14 gaps + 2 paddings)
+    cellSize = Math.floor(containerMaxWidth / 16);
+    // Ensure minimum usable size
+    if (cellSize < 18) cellSize = 18;
+    padding = cellSize;
+    boardPixelSize = cellSize * 14;
+    canvasSize = boardPixelSize + padding * 2;
+    pieceRadius = cellSize * 0.43;
+    starRadius = cellSize * 0.12;
+    lineWidth = Math.max(1, Math.round(cellSize * 0.055));
+
+    // Pre-compute wood grain pattern (seeded for consistency)
+    woodGrainLines = [];
+    let seed = 42;
+    function pseudoRandom() {
+      seed = (seed * 16807 + 0) % 2147483647;
+      return (seed - 1) / 2147483646;
+    }
+    for (let y = 0; y < canvasSize; y += 3 + Math.floor(pseudoRandom() * 6)) {
+      woodGrainLines.push({
+        y1: y,
+        y2: y + (pseudoRandom() - 0.5) * 10,
+      });
+    }
+  }
+
+  // ─── Game state ──────────────────────────────────────────────
+  let board;          // board[row][col]: null | 'black' | 'white'
+  let currentPlayer;  // 'black' | 'white'
+  let moveHistory;    // [{row, col, player}]
+  let gameOver;
+  let winner;
+  let winLine;        // [{row, col}, ...] the 5 winning positions
+  let hoverPos;       // {row, col} | null
+
+  function initState() {
+    board = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null));
+    currentPlayer = 'black';
+    moveHistory = [];
+    gameOver = false;
+    winner = null;
+    winLine = [];
+    hoverPos = null;
+    animPiece = null;
+    updateUI();
+  }
+
+  // ─── Animation state ─────────────────────────────────────────
+  let animPiece = null;   // {row, col, player, startTime}
+  let animFrameId = null;
+
+  function startAnimLoop() {
+    if (animFrameId) return;
+    animFrameId = requestAnimationFrame(animLoop);
+  }
+
+  function stopAnimLoop() {
+    if (animFrameId) {
+      cancelAnimationFrame(animFrameId);
+      animFrameId = null;
+    }
+  }
+
+  function animLoop(timestamp) {
+    let needsRender = false;
+
+    // Update piece placement animation
+    if (animPiece) {
+      const elapsed = timestamp - animPiece.startTime;
+      const duration = 280;
+      animPiece.progress = Math.min(elapsed / duration, 1);
+      if (animPiece.progress >= 1) {
+        animPiece = null;
+      }
+      needsRender = true;
+    }
+
+    // Pulsing win highlight
+    if (gameOver && winLine.length > 0) {
+      needsRender = true;
+    }
+
+    if (needsRender) render();
+
+    // Continue loop if needed
+    if (animPiece || (gameOver && winLine.length > 0)) {
+      animFrameId = requestAnimationFrame(animLoop);
+    } else {
+      animFrameId = null;
+    }
+  }
+
+  function triggerAnim(row, col, player) {
+    animPiece = { row, col, player, startTime: performance.now(), progress: 0 };
+    startAnimLoop();
+  }
+
+  // ─── Coordinate helpers ──────────────────────────────────────
+  function intersectionToPixel(row, col) {
+    return {
+      x: padding + col * cellSize,
+      y: padding + row * cellSize,
+    };
+  }
+
+  function pixelToIntersection(px, py) {
+    const col = Math.round((px - padding) / cellSize);
+    const row = Math.round((py - padding) / cellSize);
+    if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) return null;
+
+    const { x: ix, y: iy } = intersectionToPixel(row, col);
+    const dist = Math.hypot(px - ix, py - iy);
+    if (dist > cellSize * 0.45) return null;
+
+    return { row, col };
+  }
+
+  // ─── Render ──────────────────────────────────────────────────
+  function render() {
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); // reset
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.scale(dpr, dpr);
+
+    drawBoardBackground();
+    drawGridLines();
+    drawStarPoints();
+    drawAllPieces();
+    drawWinHighlight();
+    drawHoverPreview();
+  }
+
+  function drawBoardBackground() {
+    // Warm wood tone background
+    const woodGrad = ctx.createLinearGradient(0, 0, canvasSize, canvasSize);
+    woodGrad.addColorStop(0, '#E8C98B');
+    woodGrad.addColorStop(0.3, '#DDB578');
+    woodGrad.addColorStop(0.6, '#D4A76A');
+    woodGrad.addColorStop(1, '#C9975A');
+    ctx.fillStyle = woodGrad;
+    ctx.fillRect(0, 0, canvasSize, canvasSize);
+
+    // Subtle wood grain lines (horizontal, pre-computed)
+    ctx.save();
+    ctx.globalAlpha = 0.06;
+    ctx.strokeStyle = '#8B6914';
+    ctx.lineWidth = 1;
+    for (const grain of woodGrainLines) {
+      ctx.beginPath();
+      ctx.moveTo(0, grain.y1);
+      ctx.lineTo(canvasSize, grain.y2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawGridLines() {
+    ctx.strokeStyle = '#5D4037';
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'round';
+
+    // Horizontal lines
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      const y = padding + r * cellSize;
+      ctx.beginPath();
+      ctx.moveTo(padding, y);
+      ctx.lineTo(padding + boardPixelSize, y);
+      ctx.stroke();
+    }
+
+    // Vertical lines
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      const x = padding + c * cellSize;
+      ctx.beginPath();
+      ctx.moveTo(x, padding);
+      ctx.lineTo(x, padding + boardPixelSize);
+      ctx.stroke();
+    }
+  }
+
+  function drawStarPoints() {
+    ctx.fillStyle = '#3E2723';
+    for (const [r, c] of STAR_POINTS) {
+      const { x, y } = intersectionToPixel(r, c);
+      ctx.beginPath();
+      ctx.arc(x, y, starRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawAllPieces() {
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
+        if (board[r][c]) {
+          // Skip piece currently being animated (drawn in drawAnimPiece)
+          if (animPiece && animPiece.row === r && animPiece.col === c) {
+            drawAnimPiece();
+            continue;
+          }
+          drawPiece(r, c, board[r][c], 1);
+        }
+      }
+    }
+    // Draw anim piece if it's a new placement
+    if (animPiece && !board[animPiece.row][animPiece.col]) {
+      drawAnimPiece();
+    }
+  }
+
+  function drawPiece(row, col, player, scale) {
+    const { x, y } = intersectionToPixel(row, col);
+    const r = pieceRadius * scale;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.clip();
+
+    if (player === 'black') {
+      const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.05, x, y, r);
+      grad.addColorStop(0, '#5a5a6e');
+      grad.addColorStop(0.35, '#2a2a3e');
+      grad.addColorStop(0.7, '#0d0d1a');
+      grad.addColorStop(1, '#000000');
+      ctx.fillStyle = grad;
+    } else {
+      const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.05, x, y, r);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.3, '#f5f5f0');
+      grad.addColorStop(0.7, '#d4d4cc');
+      grad.addColorStop(1, '#b0b0a8');
+      ctx.fillStyle = grad;
+    }
+
+    ctx.fill();
+
+    // Highlight spot
+    ctx.globalCompositeOperation = 'lighter';
+    const hlGrad = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, 0, x - r * 0.2, y - r * 0.2, r * 0.5);
+    hlGrad.addColorStop(0, 'rgba(255,255,255,0.55)');
+    hlGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = hlGrad;
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawAnimPiece() {
+    if (!animPiece) return;
+    // easeOutBack
+    const t = animPiece.progress;
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    let scale = 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    if (t < 0.02) scale = 0.05;
+
+    drawPiece(animPiece.row, animPiece.col, animPiece.player, Math.max(0, scale));
+  }
+
+  function drawWinHighlight() {
+    if (!gameOver || winLine.length === 0) return;
+
+    const now = performance.now();
+    const pulse = 0.5 + 0.5 * Math.sin(now * 0.004); // 0 to 1 pulsing
+
+    for (const [r, c] of winLine) {
+      const { x, y } = intersectionToPixel(r, c);
+      const glowR = pieceRadius + cellSize * 0.18 * (0.4 + pulse * 0.6);
+
+      // Outer golden glow
+      const glowGrad = ctx.createRadialGradient(x, y, pieceRadius * 0.8, x, y, glowR);
+      glowGrad.addColorStop(0, `rgba(245,158,11,${0.15 + pulse * 0.25})`);
+      glowGrad.addColorStop(0.5, `rgba(251,191,36,${0.1 + pulse * 0.2})`);
+      glowGrad.addColorStop(1, 'rgba(251,191,36,0)');
+      ctx.fillStyle = glowGrad;
+      ctx.beginPath();
+      ctx.arc(x, y, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Golden border ring
+      ctx.strokeStyle = `rgba(245,158,11,${0.6 + pulse * 0.4})`;
+      ctx.lineWidth = cellSize * 0.08;
+      ctx.beginPath();
+      ctx.arc(x, y, pieceRadius + 1, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  function drawHoverPreview() {
+    if (!hoverPos || gameOver || board[hoverPos.row][hoverPos.col]) return;
+
+    const { x, y } = intersectionToPixel(hoverPos.row, hoverPos.col);
+
+    ctx.save();
+    ctx.globalAlpha = 0.4;
+    ctx.beginPath();
+    ctx.arc(x, y, pieceRadius, 0, Math.PI * 2);
+
+    if (currentPlayer === 'black') {
+      const grad = ctx.createRadialGradient(x - pieceRadius * 0.3, y - pieceRadius * 0.3, pieceRadius * 0.05, x, y, pieceRadius);
+      grad.addColorStop(0, '#5a5a6e');
+      grad.addColorStop(0.5, '#2a2a3e');
+      grad.addColorStop(1, '#0d0d1a');
+      ctx.fillStyle = grad;
+    } else {
+      const grad = ctx.createRadialGradient(x - pieceRadius * 0.3, y - pieceRadius * 0.3, pieceRadius * 0.05, x, y, pieceRadius);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.5, '#f0f0ec');
+      grad.addColorStop(1, '#c8c8c0');
+      ctx.fillStyle = grad;
+    }
+
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ─── Canvas HiDPI setup ──────────────────────────────────────
+  function setupCanvas() {
+    computeSizes();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = canvasSize * dpr;
+    canvas.height = canvasSize * dpr;
+    canvas.style.width = canvasSize + 'px';
+    canvas.style.height = canvasSize + 'px';
+  }
+
+  // ─── Game logic ──────────────────────────────────────────────
+  function placePiece(row, col) {
+    if (gameOver) return false;
+    if (board[row][col] !== null) return false;
+
+    board[row][col] = currentPlayer;
+    moveHistory.push({ row, col, player: currentPlayer });
+
+    // Check win
+    const result = checkWin(row, col, currentPlayer);
+    if (result) {
+      gameOver = true;
+      winner = currentPlayer;
+      winLine = result;
+      triggerAnim(row, col, currentPlayer);
+      updateUI();
+      render();
+      startAnimLoop();
+      return true;
+    }
+
+    // Check draw
+    if (moveHistory.length === BOARD_SIZE * BOARD_SIZE) {
+      gameOver = true;
+      winner = null;
+      winLine = [];
+      triggerAnim(row, col, currentPlayer);
+      updateUI();
+      render();
+      startAnimLoop();
+      return true;
+    }
+
+    // Switch player
+    currentPlayer = currentPlayer === 'black' ? 'white' : 'black';
+    triggerAnim(row, col, currentPlayer === 'black' ? 'white' : 'black');
+    updateUI();
+    render();
+    startAnimLoop();
+    return true;
+  }
+
+  function checkWin(row, col, player) {
+    for (const [dr, dc] of DIRECTIONS) {
+      const line = [[row, col]];
+
+      // Positive direction
+      for (let i = 1; i < 5; i++) {
+        const r = row + dr * i;
+        const c = col + dc * i;
+        if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === player) {
+          line.push([r, c]);
+        } else break;
+      }
+
+      // Negative direction
+      for (let i = 1; i < 5; i++) {
+        const r = row - dr * i;
+        const c = col - dc * i;
+        if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === player) {
+          line.unshift([r, c]);
+        } else break;
+      }
+
+      if (line.length >= 5) {
+        // Return exactly 5 (or the first 5 in line if longer)
+        return line.slice(0, 5);
+      }
+    }
+    return null;
+  }
+
+  function undoMove() {
+    if (moveHistory.length === 0) return;
+
+    const last = moveHistory.pop();
+    board[last.row][last.col] = null;
+    currentPlayer = last.player;
+    gameOver = false;
+    winner = null;
+    winLine = [];
+    animPiece = null;
+    updateUI();
+    render();
+    stopAnimLoop();
+  }
+
+  function restartGame() {
+    initState();
+    setupCanvas();
+    render();
+    stopAnimLoop();
+  }
+
+  // ─── UI Update ───────────────────────────────────────────────
+  function updateUI() {
+    undoBtn.disabled = moveHistory.length === 0;
+
+    statusDot.className = 'status-dot';
+    statusText.className = 'status-text';
+
+    if (gameOver) {
+      if (winner) {
+        statusDot.classList.add(winner === 'black' ? 'win-black' : 'win-white');
+        statusText.classList.add('win');
+        statusText.textContent = winner === 'black' ? '黑棋获胜！' : '白棋获胜！';
+      } else {
+        statusDot.classList.add('win-white');
+        statusText.classList.add('draw');
+        statusText.textContent = '平局！';
+      }
+    } else {
+      statusDot.classList.add(currentPlayer);
+      statusText.textContent = currentPlayer === 'black' ? '黑棋走棋' : '白棋走棋';
+    }
+  }
+
+  // ─── Event handlers ──────────────────────────────────────────
+  function getCanvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvasSize / rect.width;
+    const scaleY = canvasSize / rect.height;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
+    };
+  }
+
+  function handleCanvasClick(e) {
+    e.preventDefault();
+    const { x, y } = getCanvasPos(e);
+    const inter = pixelToIntersection(x, y);
+    if (!inter) return;
+
+    placePiece(inter.row, inter.col);
+  }
+
+  function handleCanvasMove(e) {
+    const { x, y } = getCanvasPos(e);
+    const inter = pixelToIntersection(x, y);
+    const prev = hoverPos;
+    if (inter) {
+      if (!prev || prev.row !== inter.row || prev.col !== inter.col) {
+        hoverPos = inter;
+        render();
+      }
+    } else if (prev) {
+      hoverPos = null;
+      render();
+    }
+  }
+
+  function handleCanvasLeave() {
+    if (hoverPos) {
+      hoverPos = null;
+      render();
+    }
+  }
+
+  // ─── Initialize ──────────────────────────────────────────────
+  function init() {
+    initState();
+    setupCanvas();
+    render();
+
+    // Mouse events
+    canvas.addEventListener('click', handleCanvasClick);
+    canvas.addEventListener('mousemove', handleCanvasMove);
+    canvas.addEventListener('mouseleave', handleCanvasLeave);
+
+    // Touch events
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      handleCanvasClick(e);
+    }, { passive: false });
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      handleCanvasMove(e);
+    }, { passive: false });
+    canvas.addEventListener('touchend', handleCanvasLeave);
+
+    // Buttons
+    undoBtn.addEventListener('click', undoMove);
+    restartBtn.addEventListener('click', restartGame);
+
+    // Resize handler (debounced)
+    let resizeTimeout;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimeout);
+      resizeTimeout = setTimeout(() => {
+        setupCanvas();
+        render();
+        // Restart pulse if needed
+        if (gameOver && winLine.length > 0) startAnimLoop();
+      }, 200);
+    });
+  }
+
+  init();
+})();
+</script>
+
+</body>
+</html>
